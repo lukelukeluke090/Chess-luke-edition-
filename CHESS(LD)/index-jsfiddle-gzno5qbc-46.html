@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html>
+
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CHESS (LUKE EDITION)</title>
+
+  <style>
+    body {
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  /* cinematic background */
+  background:
+    radial-gradient(circle at 20% 10%, #2b3142, transparent 40%),
+    radial-gradient(circle at 80% 90%, #1a1f2e, transparent 45%),
+    linear-gradient(180deg, #0b0d12, #05060a);
+
+  font-family: system-ui, Arial;
+}
+
+/* BOARD */
+#board {
+  display: grid;
+  grid-template-columns: repeat(8, 78px);
+  grid-template-rows: repeat(8, 78px);
+
+  padding: 14px;
+  border-radius: 18px;
+
+  background: rgba(255,255,255,0.04);
+  box-shadow:
+    0 25px 80px rgba(0,0,0,0.75),
+    inset 0 0 0 1px rgba(255,255,255,0.05);
+
+  backdrop-filter: blur(12px);
+}
+
+/* SQUARES */
+.square {
+  width: 78px;
+  height: 78px;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  font-size: 42px;
+  cursor: pointer;
+  user-select: none;
+
+  position: relative;
+
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+/* checkerboard upgraded */
+.light {
+  background: linear-gradient(145deg, #f3d9b1, #e6c99a);
+  box-shadow: inset 0 0 8px rgba(255,255,255,0.15);
+}
+
+.dark {
+  background: linear-gradient(145deg, #a8744e, #8c5d3d);
+  box-shadow: inset 0 0 10px rgba(0,0,0,0.25);
+}
+
+/* hover feel */
+.square:hover {
+  transform: scale(1.05);
+  z-index: 2;
+  filter: brightness(1.15);
+}
+
+/* selection glow */
+.selected {
+  outline: 3px solid #00ffd0;
+  box-shadow:
+    0 0 20px rgba(0,255,208,0.4),
+    inset 0 0 10px rgba(0,255,208,0.2);
+}
+
+/* move hint */
+.highlight::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+
+  background: rgba(0,0,0,0.35);
+  border-radius: 50%;
+
+  position: absolute;
+  box-shadow: 0 0 10px rgba(0,0,0,0.2);
+}
+
+/* PIECES */
+span.white-piece {
+  color: #ffffff;
+  text-shadow:
+    0 3px 8px rgba(0,0,0,0.7),
+    0 0 10px rgba(255,255,255,0.15);
+  transition: transform 0.15s ease;
+}
+
+span.black-piece {
+  color: #111;
+  text-shadow:
+    0 3px 8px rgba(255,255,255,0.15),
+    0 0 10px rgba(0,0,0,0.25);
+  transition: transform 0.15s ease;
+}
+
+/* piece hover pop */
+.square:hover span {
+  transform: scale(1.18);
+}
+
+/* 💥 DESTROYED TILES (FINAL POLISH) */
+.destroyed {
+  background:
+    radial-gradient(circle at 30% 30%, rgba(255,120,0,0.18), transparent 45%),
+    radial-gradient(circle at 70% 70%, rgba(0,0,0,0.95), transparent 60%),
+    linear-gradient(145deg, #141414, #070707);
+
+  box-shadow:
+    inset 0 0 18px rgba(0,0,0,0.95),
+    inset 0 0 8px rgba(255,80,0,0.15);
+}
+
+.destroyed::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255,255,255,0.05),
+      rgba(255,255,255,0.05) 2px,
+      transparent 2px,
+      transparent 7px
+    );
+
+  opacity: 0.22;
+  mix-blend-mode: overlay;
+}
+
+/* explosion flash feel */
+@keyframes craterFlash {
+  0% { transform: scale(1.25); filter: brightness(2); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+.destroyed {
+  animation: craterFlash 0.25s ease-out;
+}
+
+/* DEBUG MENU (cleaner UI) */
+#debugMenu {
+  position: absolute;
+  left: 18px;
+  top: 18px;
+
+  width: 210px;
+
+  background: rgba(10,10,15,0.75);
+  color: #fff;
+
+  padding: 12px;
+  border-radius: 12px;
+
+  display: none;
+  backdrop-filter: blur(10px);
+
+  box-shadow: 0 15px 40px rgba(0,0,0,0.5);
+}
+
+#debugMenu h3 {
+  margin: 0 0 6px 0;
+  font-size: 16px;
+  color: #00ffd0;
+}
+
+#palette {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.pieceBtn {
+  font-size: 24px;
+  padding: 6px;
+
+  text-align: center;
+  cursor: pointer;
+
+  border-radius: 8px;
+  background: rgba(255,255,255,0.08);
+
+  transition: 0.15s;
+}
+
+.pieceBtn:hover {
+  background: rgba(255,255,255,0.2);
+  transform: scale(1.1);
+}
+
+/* debug grid hint */
+.debug-active .square {
+  outline: 1px dashed rgba(255,255,255,0.12);
+}
+  </style>
+
+  
+</head>
+<body>
+  <div id="board"></div>
+
+<!-- DEBUG MENU -->
+<div id="debugMenu">
+  <h3>Debug Mode</h3>
+  <p>Press L to toggle</p>
+
+  <div id="palette"></div>
+
+  <button onclick="selectedDebugPiece=null">Clear Selection</button>
+</div>
+
+  <script>
+    const boardEl = document.getElementById("board");
+
+/* PIECES */
+const pieces = {
+  wp:"♙", wr:"♖", wb:"♗", wq:"♕", wk:"♔", wB:"💣",
+  bp:"♟", br:"♜", bb:"♝", bq:"♛", bk:"♚", bB:"💣"
+};
+
+/* BOARD */
+let board = [
+  ["br","bB","bb","bq","bk","bb","bB","br"],
+  ["bp","bp","bp","bp","bp","bp","bp","bp"],
+  ["","","","","","","",""],
+  ["","","","","","","",""],
+  ["","","","","","","",""],
+  ["","","","","","","",""],
+  ["wp","wp","wp","wp","wp","wp","wp","wp"],
+  ["wr","wB","wb","wq","wk","wb","wB","wr"]
+];
+
+let destroyed = Array.from({length:8},()=>Array(8).fill(false));
+
+let selected = null;
+let turn = "w";
+
+/* DEBUG */
+let debugMode = false;
+let selectedDebugPiece = null;
+
+const debugPieces = [
+  "wp","wr","wb","wq","wk","wB",
+  "bp","br","bb","bq","bk","bB"
+];
+
+/* INIT DEBUG UI */
+function setupDebugMenu(){
+  const palette = document.getElementById("palette");
+
+  debugPieces.forEach(p=>{
+    const btn = document.createElement("div");
+    btn.className = "pieceBtn";
+    btn.textContent = pieces[p];
+
+    btn.onclick = ()=> selectedDebugPiece = p;
+
+    palette.appendChild(btn);
+  });
+}
+setupDebugMenu();
+
+/* TOGGLE DEBUG */
+document.addEventListener("keydown",(e)=>{
+  if(e.key.toLowerCase()==="l"){
+    debugMode = !debugMode;
+    document.getElementById("debugMenu").style.display =
+      debugMode ? "block" : "none";
+    document.body.classList.toggle("debug-active",debugMode);
+  }
+});
+
+/* RENDER */
+function render(){
+  boardEl.innerHTML="";
+
+  for(let r=0;r<8;r++){
+    for(let c=0;c<8;c++){
+
+      const sq=document.createElement("div");
+      sq.className="square "+((r+c)%2?"dark":"light");
+
+      if(destroyed[r][c]) sq.classList.add("destroyed");
+
+      const p=board[r][c];
+
+      if(p && !destroyed[r][c]){
+        const s=document.createElement("span");
+        s.textContent=pieces[p];
+        s.className=p[0]==="w"?"white-piece":"black-piece";
+        sq.appendChild(s);
+      }
+
+      sq.onclick=()=>handleClick(r,c);
+      boardEl.appendChild(sq);
+    }
+  }
+}
+
+/* CLICK */
+function handleClick(r,c){
+
+  if(debugMode && selectedDebugPiece){
+    board[r][c]=selectedDebugPiece;
+    destroyed[r][c]=false;
+    render();
+    return;
+  }
+
+  if(destroyed[r][c]) return;
+
+  const p=board[r][c];
+
+  if(selected){
+    const [sr,sc]=selected;
+    const valid=getMoves(sr,sc).some(m=>m[0]===r&&m[1]===c);
+
+    if(valid){
+      const moving=board[sr][sc];
+      const target=board[r][c];
+
+      board[r][c]=moving;
+      board[sr][sc]="";
+
+      // 💣 explode only on capture
+      if(moving[1]==="B" && target){
+        explode(r,c);
+      }
+
+      turn=turn==="w"?"b":"w";
+    }
+
+    selected=null;
+    render();
+    return;
+  }
+
+  if(p && p[0]===turn){
+    selected=[r,c];
+  }
+
+  renderHighlights();
+}
+
+/* EXPLOSION */
+function explode(r,c){
+  for(let i=-1;i<=1;i++){
+    for(let j=-1;j<=1;j++){
+      let x=r+i,y=c+j;
+      if(x>=0&&y>=0&&x<8&&y<8){
+        board[x][y]="";
+        destroyed[x][y]=true;
+      }
+    }
+  }
+}
+
+/* HIGHLIGHTS */
+function renderHighlights(){
+  render();
+  if(!selected)return;
+
+  const [r,c]=selected;
+  const sq=document.querySelectorAll(".square");
+
+  sq[r*8+c].classList.add("selected");
+
+  getMoves(r,c).forEach(([x,y])=>{
+    sq[x*8+y].classList.add("highlight");
+  });
+}
+
+/* MOVES */
+function getMoves(r,c){
+  const p=board[r][c];
+  if(!p) return [];
+
+  const color=p[0], type=p[1];
+  const moves=[];
+
+  const add=(x,y)=>{
+    if(x<0||y<0||x>=8||y>=8) return;
+    if(destroyed[x][y]) return;
+    if(!board[x][y]||board[x][y][0]!==color)
+      moves.push([x,y]);
+  };
+
+  if(type==="p"){
+    let dir=color==="w"?-1:1;
+    let start=color==="w"?6:1;
+
+    if(!board[r+dir]?.[c]) add(r+dir,c);
+    if(r===start && !board[r+dir]?.[c] && !board[r+2*dir]?.[c])
+      add(r+2*dir,c);
+
+    [[r+dir,c-1],[r+dir,c+1]].forEach(([x,y])=>{
+      if(board[x]?.[y] && board[x][y][0]!==color) add(x,y);
+    });
+  }
+
+  if(type==="r"||type==="q") rook(r,c,color,moves);
+  if(type==="b"||type==="q") bishop(r,c,color,moves);
+
+  // 💣 bomb movement
+  if(type==="B"){
+    [[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]]
+    .forEach(([dx,dy])=>add(r+dx,c+dy));
+  }
+
+  if(type==="k"){
+    for(let i=-1;i<=1;i++)
+      for(let j=-1;j<=1;j++)
+        if(i||j) add(r+i,c+j);
+  }
+
+  return moves;
+}
+
+/* ROOK */
+function rook(r,c,color,moves){
+  [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{
+    let x=r+dx,y=c+dy;
+    while(x>=0&&y>=0&&x<8&&y<8&&!destroyed[x][y]){
+      if(!board[x][y]) moves.push([x,y]);
+      else{
+        if(board[x][y][0]!==color) moves.push([x,y]);
+        break;
+      }
+      x+=dx;y+=dy;
+    }
+  });
+}
+
+/* BISHOP */
+function bishop(r,c,color,moves){
+  [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(([dx,dy])=>{
+    let x=r+dx,y=c+dy;
+    while(x>=0&&y>=0&&x<8&&y<8&&!destroyed[x][y]){
+      if(!board[x][y]) moves.push([x,y]);
+      else{
+        if(board[x][y][0]!==color) moves.push([x,y]);
+        break;
+      }
+      x+=dx;y+=dy;
+    }
+  });
+}
+
+render();
+  </script>
+</body>
+</html>
